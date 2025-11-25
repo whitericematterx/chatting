@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cloud Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for webkit */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        .hidden-screen {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 h-screen overflow-hidden flex flex-col">
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="flex items-center justify-center h-screen bg-slate-50 text-slate-400 absolute inset-0 z-50">
+        <i data-lucide="loader-2" class="w-8 h-8 animate-spin"></i>
+    </div>
+
+    <!-- Join Screen -->
+    <div id="join-screen" class="hidden-screen flex items-center justify-center h-full p-4 absolute inset-0 z-40 bg-slate-100">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden transform transition-all hover:scale-[1.01]">
+            <div class="bg-indigo-600 p-8 text-center">
+                <div class="mx-auto bg-white/20 w-16 h-16 rounded-full flex items-center justify-center mb-4 backdrop-blur-sm">
+                    <i data-lucide="message-square" class="w-8 h-8 text-white"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-2">Cloud Chat</h1>
+                <p class="text-indigo-100">Join the conversation globally</p>
+            </div>
+            
+            <div class="p-8">
+                <form id="join-form" class="space-y-6">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-600 mb-2">
+                            Choose a Username
+                        </label>
+                        <div class="relative">
+                            <i data-lucide="user" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                            <input
+                                type="text"
+                                id="username-input"
+                                class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                                placeholder="e.g. Maverick"
+                                required
+                                maxlength="20"
+                            />
+                        </div>
+                    </div>
+                    
+                    <button
+                        type="submit"
+                        class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold rounded-xl shadow-lg shadow-indigo-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                    >
+                        Start Chatting
+                        <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chat Screen -->
+    <div id="chat-screen" class="hidden-screen flex flex-col h-full w-full">
+        <!-- Header -->
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shadow-sm z-10">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-100 p-2 rounded-lg">
+                    <i data-lucide="message-square" class="w-6 h-6 text-indigo-600"></i>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-800">Global Cloud Chat</h2>
+                    <p id="connection-status" class="text-xs text-green-600 flex items-center gap-1 font-medium">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        Live Connection
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="hidden md:flex flex-col items-end">
+                    <span class="text-xs text-slate-400 uppercase font-bold tracking-wider">Logged in as</span>
+                    <span id="display-username" class="text-sm font-semibold text-slate-700"></span>
+                </div>
+                <button 
+                    id="logout-btn"
+                    class="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-full transition-colors"
+                    title="Logout"
+                >
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Messages Area -->
+        <div id="messages-container" class="flex-1 overflow-y-auto p-4 md:p-6 space-y-6">
+            <!-- Messages will be injected here -->
+        </div>
+
+        <!-- Empty State (Hidden by default, shown if no messages) -->
+        <div id="empty-state" class="hidden h-full flex flex-col items-center justify-center text-slate-400 opacity-60 absolute inset-0 pointer-events-none top-20">
+            <i data-lucide="message-square" class="w-16 h-16 mb-4 stroke-1"></i>
+            <p>No messages yet. Be the first to say hello!</p>
+        </div>
+
+        <!-- Input Area -->
+        <div class="bg-white p-4 border-t border-slate-200">
+            <form id="message-form" class="max-w-4xl mx-auto relative flex gap-2">
+                <input
+                    type="text"
+                    id="message-input"
+                    placeholder="Type a message..."
+                    class="flex-1 bg-slate-50 text-slate-800 placeholder-slate-400 border border-slate-200 rounded-full px-6 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all shadow-inner"
+                    autocomplete="off"
+                />
+                <button
+                    type="submit"
+                    id="send-btn"
+                    class="bg-indigo-600 hover:bg-indigo-700 text-white p-3 rounded-full shadow-lg shadow-indigo-200 disabled:opacity-50 disabled:shadow-none transition-all transform active:scale-95"
+                >
+                    <i data-lucide="send" class="w-5 h-5 ml-0.5"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+        import { getFirestore, collection, addDoc, onSnapshot, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+        // --- Configuration ---
+        // Strictly use the injected environment configuration
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // --- State ---
+        let currentUser = null;
+        let currentUsername = '';
+        let unsubscribeMessages = null;
+
+        // --- DOM Elements ---
+        const loadingScreen = document.getElementById('loading-screen');
+        const joinScreen = document.getElementById('join-screen');
+        const chatScreen = document.getElementById('chat-screen');
+        const joinForm = document.getElementById('join-form');
+        const usernameInput = document.getElementById('username-input');
+        const displayUsername = document.getElementById('display-username');
+        const logoutBtn = document.getElementById('logout-btn');
+        const messagesContainer = document.getElementById('messages-container');
+        const emptyState = document.getElementById('empty-state');
+        const messageForm = document.getElementById('message-form');
+        const messageInput = document.getElementById('message-input');
+        const sendBtn = document.getElementById('send-btn');
+
+        // --- Initialization ---
+        lucide.createIcons();
+
+        async function initAuth() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Auth failed:", error);
+                alert("Authentication failed. Please refresh the page.");
+            }
+        }
+
+        initAuth();
+        onAuthStateChanged(auth, handleAuthChange);
+
+        function handleAuthChange(user) {
+            currentUser = user;
+            loadingScreen.classList.add('hidden-screen');
+            
+            if (user) {
+                // Check for saved session
+                const savedName = sessionStorage.getItem(`chat_username_${appId}`);
+                if (savedName) {
+                    enterChat(savedName);
+                } else {
+                    showJoinScreen();
+                }
+            }
+        }
+
+        // --- UI Logic ---
+
+        function showJoinScreen() {
+            joinScreen.classList.remove('hidden-screen');
+            chatScreen.classList.add('hidden-screen');
+            if (unsubscribeMessages) unsubscribeMessages();
+        }
+
+        function enterChat(name) {
+            currentUsername = name;
+            displayUsername.textContent = name;
+            
+            joinScreen.classList.add('hidden-screen');
+            chatScreen.classList.remove('hidden-screen');
+            
+            setupMessagesListener();
+        }
+
+        // --- Event Listeners ---
+
+        joinForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = usernameInput.value.trim();
+            if (name) {
+                sessionStorage.setItem(`chat_username_${appId}`, name);
+                enterChat(name);
+            }
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            currentUsername = '';
+            sessionStorage.removeItem(`chat_username_${appId}`);
+            showJoinScreen();
+            usernameInput.value = '';
+        });
+
+        messageForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const text = messageInput.value.trim();
+            if (!text || !currentUser) return;
+
+            messageInput.value = '';
+            sendBtn.disabled = true;
+
+            try {
+                const msgData = {
+                    text: text,
+                    sender: currentUsername,
+                    userId: currentUser.uid,
+                    timestamp: serverTimestamp(),
+                    type: 'text'
+                };
+
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'messages'), msgData);
+            } catch (error) {
+                console.error("Error sending:", error);
+                alert("Failed to send message.");
+            } finally {
+                sendBtn.disabled = false;
+                messageInput.focus();
+            }
+        });
+
+        // --- Data Logic (Strictly Firebase) ---
+
+        function setupMessagesListener() {
+            const messagesRef = collection(db, 'artifacts', appId, 'public', 'data', 'messages');
+
+            unsubscribeMessages = onSnapshot(messagesRef, (snapshot) => {
+                const msgs = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                sortAndRender(msgs);
+            }, (error) => {
+                console.error("Error fetching messages:", error);
+            });
+        }
+
+        function sortAndRender(msgs) {
+            // Sort client-side
+            msgs.sort((a, b) => {
+                const t1 = a.timestamp?.toMillis ? a.timestamp.toMillis() : 0;
+                const t2 = b.timestamp?.toMillis ? b.timestamp.toMillis() : 0;
+                return t1 - t2;
+            });
+            renderMessages(msgs);
+        }
+
+        function renderMessages(messages) {
+            messagesContainer.innerHTML = ''; // clear current
+
+            if (messages.length === 0) {
+                emptyState.classList.remove('hidden');
+                return;
+            } else {
+                emptyState.classList.add('hidden');
+            }
+
+            let lastUserId = null;
+
+            messages.forEach((msg) => {
+                const isMe = msg.userId === currentUser.uid;
+                const isSequence = msg.userId === lastUserId;
+                lastUserId = msg.userId;
+
+                const wrapper = document.createElement('div');
+                wrapper.className = `flex w-full ${isMe ? 'justify-end' : 'justify-start'}`;
+
+                // HTML Construction
+                const initial = msg.sender ? msg.sender.charAt(0).toUpperCase() : '?';
+                
+                // Avatar styles
+                const avatarVisibility = isSequence ? 'invisible' : 'visible';
+                const avatarColor = isMe ? 'bg-indigo-100 text-indigo-700' : 'bg-white text-slate-600';
+                
+                // Bubble styles
+                const bubbleColor = isMe 
+                    ? 'bg-indigo-600 text-white rounded-tr-sm' 
+                    : 'bg-white text-slate-700 rounded-tl-sm border border-slate-100';
+
+                // Name label (only if not me and not sequence)
+                const nameLabel = (!isSequence && !isMe) 
+                    ? `<span class="text-xs text-slate-500 ml-1 mb-1">${escapeHtml(msg.sender)}</span>` 
+                    : '';
+
+                wrapper.innerHTML = `
+                    <div class="flex max-w-[85%] md:max-w-[70%] ${isMe ? 'flex-row-reverse' : 'flex-row'} gap-3">
+                        <!-- Avatar -->
+                        <div class="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow-sm ${avatarVisibility} ${avatarColor}">
+                            ${initial}
+                        </div>
+
+                        <!-- Message -->
+                        <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                            ${nameLabel}
+                            <div class="px-4 py-2.5 rounded-2xl shadow-sm text-sm md:text-base leading-relaxed break-words ${bubbleColor}">
+                                ${escapeHtml(msg.text)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                messagesContainer.appendChild(wrapper);
+            });
+
+            // Scroll to bottom
+            setTimeout(() => {
+                const lastChild = messagesContainer.lastElementChild;
+                if (lastChild) lastChild.scrollIntoView({ behavior: 'smooth' });
+            }, 100);
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
